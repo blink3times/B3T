@@ -11,6 +11,8 @@
 <!-- html2canvasライブラリの読み込み -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
+<script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
+
 </head>
 <body>
 
@@ -77,6 +79,7 @@
     <button type="button" class="theme-color-btn" data-theme="theme-red" style="--swatch:#ff9999" aria-label="赤" title="赤" aria-pressed="false" onclick="selectTheme('theme-red')"></button>
     <button type="button" class="theme-color-btn" data-theme="theme-green" style="--swatch:#98fb98" aria-label="緑" title="緑" aria-pressed="false" onclick="selectTheme('theme-green')"></button>
     <button type="button" class="theme-color-btn" data-theme="theme-purple" style="--swatch:#dda0dd" aria-label="紫" title="紫" aria-pressed="false" onclick="selectTheme('theme-purple')"></button>
+    <button type="button" class="theme-color-btn" data-theme="theme-orange" style="--swatch:#ff9a62" aria-label="オレンジ" title="オレンジ" aria-pressed="false" onclick="selectTheme('theme-orange')"></button>
   </div>
 
   <span id="selected-theme-name" class="selected-theme-name">BLACK / 黒</span>
@@ -90,6 +93,7 @@
     <option value="theme-red">赤</option>
     <option value="theme-green">緑</option>
     <option value="theme-purple">紫</option>
+    <option value="theme-orange">オレンジ</option>
   </select>
 </div>
 
@@ -121,18 +125,25 @@
 </div>
 
 <div id="oshi-heart-group">
-<label>アイコンの色:</label>
-<select id="heart-select">
-<option value="🖤">黒</option>
-<option value="💛">黄色</option>
-<option value="🤍">白</option>
-<option value="🩷">ピンク</option>
-<option value="💙">青</option>
-<option value="❤️">赤</option>
-<option value="💚">緑</option>
-<option value="💜">紫</option>
-</select>
+  <label>推しアイコン:</label>
+  <div class="emoji-control-row">
+    <button type="button" class="emoji-action-btn" onclick="toggleEmojiPicker()">
+      絵文字を選ぶ
+    </button>
+    <button type="button" class="emoji-action-btn is-sub" onclick="resetOshiEmoji()">
+      テーマハートに戻す
+    </button>
+    <span class="emoji-current-status">
+      現在のアイコン: <strong id="theme-auto-heart">🖤</strong>
+    </span>
+  </div>
+
+  <!-- 全絵文字ピッカー -->
+  <div id="emoji-picker-panel" class="emoji-picker-panel" hidden>
+    <emoji-picker id="oshi-emoji-picker" locale="ja"></emoji-picker>
+  </div>
 </div>
+
 
 <div>
 <label>発言内容:</label>
@@ -209,8 +220,65 @@
 </footer>
 
 <script>
-// 【重要】未定義エラーを防ぐため、アイコン用変数をここで宣言します
 let myIconSrc = "";
+let selectedCustomEmoji = null;
+
+const themeDefaultHearts = {
+  'theme-dark': '🖤',
+  'theme-yellow': '💛',
+  'theme-gray': '🤍',
+  'theme-pink': '🩷',
+  'theme-blue': '💙',
+  'theme-red': '❤️',
+  'theme-green': '💚',
+  'theme-purple': '💜',
+  'theme-orange': '🧡'
+};
+
+function getThemeHeartEmoji() {
+  const themeSelect = document.getElementById('theme-select');
+  const currentTheme = themeSelect ? themeSelect.value : 'theme-dark';
+  return themeDefaultHearts[currentTheme] || '🖤';
+}
+
+function getSelectedOshiEmoji() {
+  return selectedCustomEmoji || getThemeHeartEmoji();
+}
+
+function updateThemeHeartLabel() {
+  const labelSpan = document.getElementById('theme-auto-heart');
+  if (labelSpan) {
+    labelSpan.textContent = getSelectedOshiEmoji();
+  }
+}
+
+function toggleEmojiPicker() {
+  const panel = document.getElementById('emoji-picker-panel');
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+}
+
+function resetOshiEmoji() {
+  selectedCustomEmoji = null;
+  updateThemeHeartLabel();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const picker = document.getElementById('oshi-emoji-picker');
+  if (picker) {
+    picker.addEventListener('emoji-click', function(event) {
+      const chosen = event.detail && event.detail.unicode ? event.detail.unicode : '';
+      if (!chosen) return;
+
+      selectedCustomEmoji = chosen;
+      updateThemeHeartLabel();
+
+      const panel = document.getElementById('emoji-picker-panel');
+      if (panel) panel.hidden = true;
+    });
+  }
+});
+
 
 // ヘッダー情報（Event, Date, Place, Oshi）のリアルタイム反映
 function updateHeaderInfo() {
@@ -260,7 +328,7 @@ function changeTheme() {
 
   container.classList.remove(
     'theme-dark', 'theme-yellow', 'theme-gray', 'theme-pink',
-    'theme-blue', 'theme-red', 'theme-green', 'theme-purple'
+    'theme-blue', 'theme-red', 'theme-green', 'theme-purple', 'theme-orange'
   );
   container.classList.add(theme);
 
@@ -278,12 +346,15 @@ function changeTheme() {
     'theme-blue': 'BLUE / 青',
     'theme-red': 'RED / 赤',
     'theme-green': 'GREEN / 緑',
-    'theme-purple': 'PURPLE / 紫'
+    'theme-purple': 'PURPLE / 紫',
+    'theme-orange': 'ORANGE / オレンジ'
   };
 
   const name = document.getElementById('selected-theme-name');
   if (name) name.textContent = names[theme] || '';
 }
+
+  updateThemeHeartLabel();
 
 function selectTheme(theme) {
   const themeSelect = document.getElementById('theme-select');
@@ -341,6 +412,8 @@ function toggleHeartSelect() {
   }
 }
 
+
+
 // 6. ページ読み込み時の初期化
 document.addEventListener('DOMContentLoaded', function(){
   toggleHeartSelect();
@@ -391,7 +464,7 @@ function addMessage() {
   if (speaker === "推し") {
     row.classList.add('chat-row-oshi');
     bubble.classList.add('chat-oshi');
-    icon.textContent = heartSelect.value;
+    icon.textContent = getSelectedOshiEmoji();
     
     row.appendChild(icon);
     row.appendChild(bubble);
@@ -537,6 +610,7 @@ async function exportAndSaveRecord() {
     'theme-red': '#ff9999',
     'theme-green': '#98fb98',
     'theme-purple': '#dda0dd',
+    'theme-orange': '#ff9a62',
     'theme-dark': '#555555'
   };
   const mainColor = colors[themeVal] || '#555555';

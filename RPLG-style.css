@@ -362,6 +362,25 @@ letter-spacing:0.5px;
   justify-content: flex-start;
 }
 
+.emoji-picker-panel {
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.emoji-picker-panel[hidden] {
+  display: none !important;
+}
+
+#oshi-emoji-picker {
+  width: 100%;
+  --num-columns: 7;
+  --emoji-size: 1.35rem;
+}
+
+
 /* 自分（右配置：吹き出し → アイコン） */
 .chat-row-me {
   justify-content: flex-end;
@@ -530,6 +549,10 @@ border-bottom-left-radius:22px !important;
 .theme-dark .preview-memo-box { background-color: rgba(50, 50, 50, 0.9) !important; color: #ffffff !important; }
 .theme-dark .preview-memo-title { color: #aaaaaa !important; }
 .theme-dark .chat-oshi { background-color: #666666 !important; color: #ffffff !important; }
+
+/* 9.オレンジ  */
+.theme-orange { background-color: #fff6f0; border-color: #ff9a62; --pattern-color: #ff9a62; }
+.theme-orange .chat-oshi { background-color: #ff9a62 !important; color: #ffffff !important; }
 
 /* ==========================================
    プレビュー行の削除・編集用スタイル
