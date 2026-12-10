@@ -130,9 +130,13 @@
     <button type="button" class="emoji-action-btn" onclick="toggleEmojiPicker()">
       絵文字を選ぶ
     </button>
-    <button type="button" class="emoji-action-btn is-sub" onclick="resetOshiEmoji()">
-      デフォルトに戻す
-    </button>
+  <button type="button" class="emoji-reset-link" onclick="resetOshiEmoji()">
+    デフォルトに戻す
+  </button>
+  </div>
+
+  <!-- ボタンの下に改行して表示 -->
+  <div class="emoji-current-row">
     <span class="emoji-current-status">
       現在のアイコン: <strong id="theme-auto-heart">🖤</strong>
     </span>
@@ -279,6 +283,25 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 });
 
+// テーマ変更時に呼ぶ関数（既存の changeTheme() の中から呼ぶか、イベントで検知）
+function onThemeChanged() {
+  // カスタム絵文字を選んでいないときだけ、テーマのハートに自動追従させる
+  if (!selectedCustomEmoji) {
+    updateThemeHeartLabel();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const themeSelect = document.getElementById('theme-select');
+  if (themeSelect) {
+    themeSelect.addEventListener('change', onThemeChanged);
+  }
+
+  // 初期表示の同期
+  updateThemeHeartLabel();
+});
+
+
 
 // ヘッダー情報（Event, Date, Place, Oshi）のリアルタイム反映
 function updateHeaderInfo() {
@@ -352,9 +375,8 @@ function changeTheme() {
 
   const name = document.getElementById('selected-theme-name');
   if (name) name.textContent = names[theme] || '';
+  onThemeChanged();
 }
-
-  updateThemeHeartLabel();
 
 function selectTheme(theme) {
   const themeSelect = document.getElementById('theme-select');

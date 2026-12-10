@@ -203,7 +203,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* 通常ボタン */
-button:not(.btn-record):not(#export-btn):not(.chat-delete-btn):not(.theme-color-btn) {
+button:not(.btn-record):not(#export-btn):not(.chat-delete-btn):not(.theme-color-btn):not(.emoji-reset-link) {
   background: linear-gradient(135deg, #585866, #3e3e4a) !important;
   color: #ffffff !important;
   border: none !important;
@@ -215,7 +215,7 @@ button:not(.btn-record):not(#export-btn):not(.chat-delete-btn):not(.theme-color-
   transition: all 0.2s ease !important;
 }
 
-button:not(.btn-record):not(#export-btn):not(.chat-delete-btn):not(.theme-color-btn):hover {
+button:not(.btn-record):not(#export-btn):not(.chat-delete-btn):not(.theme-color-btn):not(.emoji-reset-link):hover {
   background: linear-gradient(135deg, #484854, #2e2e38) !important;
 }
 
@@ -242,6 +242,41 @@ button#export-btn:hover {
   transform: translateY(-2px) !important;
   box-shadow: 0 12px 24px rgba(232, 158, 191, 0.5) !important;
 }
+
+/* 「テーマハートに戻す」ボタン（控えめ・目立たなくする） */
+button.emoji-reset-link {
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  padding: 2px 4px !important;
+  margin-left: 4px !important;
+  font-size: 0.72rem !important;
+  font-weight: 400 !important;
+  color: #888 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+button.emoji-reset-link:hover {
+  color: #444 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.emoji-current-row {
+  margin-top: 6px; /* ボタンの行との縦のすき間 */
+}
+
+.emoji-current-status {
+  font-size: 0.75rem; /* 文字を小さめに（好みで 0.7rem〜0.8rem に調整） */
+  color: #666;
+}
+
 
 /* ===============
       フッター
