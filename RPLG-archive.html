@@ -67,12 +67,14 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     archives.forEach((item, index) => {
+      const recordId = item.id || index;
+
       // ① 各カードを包み込む親ラッパー
       const wrapper = document.createElement('div');
       wrapper.className = 'preview-scaler-wrapper';
       wrapper.style.cssText = "width: 100%; display: flex; justify-content: center; overflow: hidden; margin-bottom: 30px; box-sizing: border-box;";
 
-      // ② 1件分のカード本体を作成（480px基準 ＋ 【重要】保存されたテーマと柄のクラスをここで付与！）
+      // ② 1件分のカード本体を作成（480px基準 ＋ 保存されたテーマと柄のクラスを付与）
       const card = document.createElement('div');
       card.className = `archive-card ${item.theme || 'theme-pink'} ${item.pattern || 'pattern-plain'}`;
       card.style.cssText = "width: 480px !important; min-width: 480px !important; max-width: 480px !important; transform-origin: top center !important; border-radius: 12px; border: none; margin-bottom: 0; overflow: hidden; position: relative; box-sizing: border-box;";
@@ -81,17 +83,17 @@ document.addEventListener('DOMContentLoaded', function() {
       card.innerHTML = `
         <div class="preview-header-info" style="background-color: #ffffff; padding: 14px 18px; display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #eee;">
           <div>
-            <p style="margin: 2px 0;">Event: <b>${item.event}</b></p>
-            <p style="margin: 2px 0;">Place: ${item.place}</p>
+            <p style="margin: 2px 0;">Event: <b>${item.event || ''}</b></p>
+            <p style="margin: 2px 0;">Place: ${item.place || ''}</p>
           </div>
           <div>
-            <p style="margin: 2px 0;">Date: ${item.date}</p>
-            <p style="margin: 2px 0;">♥ : ${item.oshi}</p>
+            <p style="margin: 2px 0;">Date: ${item.date || ''}</p>
+            <p style="margin: 2px 0;">♥ : ${item.oshi || ''}</p>
           </div>
         </div>
 
         <div style="padding: 0 16px;">
-          ${item.chatLogs}
+          ${item.chatLogs || ''}
         </div>
 
         ${item.memo ? `
@@ -100,26 +102,25 @@ document.addEventListener('DOMContentLoaded', function() {
           <div>${item.memo}</div>
         </div>` : ''}
 
-        <div style="padding: 10px 16px; text-align: center;">
+        <div class="archive-card-actions" style="padding: 12px 16px 16px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
+          <button type="button" onclick="editArchive('${recordId}')" style="padding: 6px 12px; font-size: 0.75rem; cursor: pointer;">編集する</button>
+          <button type="button" onclick="saveArchiveImage(${index})" style="padding: 6px 12px; font-size: 0.75rem; cursor: pointer;">画像を保存</button>
           <button type="button" onclick="deleteArchive(${index})" style="background-color: #1e1e1e; padding: 6px 12px; font-size: 0.75rem; cursor: pointer;">このデータを削除</button>
         </div>
       `;
 
-      // 不要なボタンやクリックイベントを消去
+      // プレビュー用の削除ボタンやクリックイベントを消去
       card.querySelectorAll('.chat-delete-btn').forEach(btn => btn.style.display = 'none');
       card.querySelectorAll('.chat-bubble, .chat-system-inner').forEach(el => el.onclick = null);
 
-      if (item.myIcon) {
-        const myIcons = card.querySelectorAll('.my-icon-container');
-        myIcons.forEach(icon => {
-          icon.innerHTML = `<img src="${item.myIcon}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: block;">`;
-        });
-      }
+      // 自分のアイコン（写真・絵文字）を反映
+      renderArchiveMyIcon(card, item);
 
       // ③ カードをラッパーに入れ、ラッパーをリストに追加する
       wrapper.appendChild(card);
       archiveList.appendChild(wrapper);
     });
+
 
     // 描画が完了したあとに縮小処理を実行
     setTimeout(updateArchiveScales, 50);
@@ -183,6 +184,160 @@ if (archiveListContainer) {
 }
 
 setTimeout(updateArchiveScales, 150);
+
+function renderArchiveMyIcon(card, item) {
+  const myIcons = card.querySelectorAll('.my-icon-container');
+  myIcons.forEach(icon => {
+    if (item.myIconType === 'emoji' && item.myIconEmoji) {
+      icon.innerHTML = `<span class="chat-icon-emoji" style="font-size:1.3rem; line-height:1; display:flex; align-items:center; justify-content:center;">${item.myIconEmoji}</span>`;
+    } else if (item.myIcon) {
+      icon.innerHTML = `<img src="${item.myIcon}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: block;">`;
+    } else {
+      icon.innerHTML = '';
+    }
+  });
+}
+
+function editArchive(id) {
+  localStorage.setItem('repolog_editing_id', String(id));
+  window.location.href = 'RPLG.html';
+}
+
+async function saveArchiveImage(index) {
+  const archives = JSON.parse(localStorage.getItem('repolog_archives')) || [];
+  const item = archives[index];
+  const cards = document.querySelectorAll('#archive-list .archive-card');
+  const card = cards[index];
+  if (!item || !card) return;
+
+  const wrapper = card.parentElement;
+  const actionBar = card.querySelector('.archive-card-actions');
+  const originalTransform = card.style.transform;
+  const originalWrapperHeight = wrapper ? wrapper.style.height : 'auto';
+  const originalBorderRadius = card.style.borderRadius;
+  const originalBgImage = card.style.backgroundImage;
+  const originalBgSize = card.style.backgroundSize;
+  const originalBgPos = card.style.backgroundPosition;
+  const originalBgRepeat = card.style.backgroundRepeat;
+
+  if (actionBar) actionBar.style.display = 'none';
+  card.style.transform = 'none';
+  card.style.width = '480px';
+  card.style.borderRadius = '0px';
+  if (wrapper) wrapper.style.height = 'auto';
+
+  const colors = {
+    'theme-yellow': '#ffe44d',
+    'theme-gray': '#cccccc',
+    'theme-pink': '#f9b5de',
+    'theme-blue': '#87ceeb',
+    'theme-red': '#ff9999',
+    'theme-green': '#98fb98',
+    'theme-purple': '#dda0dd',
+    'theme-orange': '#ff9a62',
+    'theme-dark': '#555555'
+  };
+  const mainColor = colors[item.theme] || '#555555';
+  const patternVal = item.pattern || 'pattern-plain';
+
+  if (patternVal === 'pattern-dots' || patternVal === 'pattern-check' || patternVal === 'pattern-stripe') {
+    const patternCanvas = document.createElement('canvas');
+    const ctx = patternCanvas.getContext('2d');
+
+    if (patternVal === 'pattern-dots') {
+      patternCanvas.width = 20;
+      patternCanvas.height = 20;
+      ctx.fillStyle = mainColor;
+      [{x:0,y:0},{x:10,y:10},{x:20,y:0},{x:0,y:20},{x:20,y:20}].forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      card.style.setProperty('background-image', `url("${patternCanvas.toDataURL('image/png')}")`, 'important');
+      card.style.setProperty('background-size', '20px 20px', 'important');
+      card.style.setProperty('background-position', '0 0', 'important');
+      card.style.setProperty('background-repeat', 'repeat', 'important');
+    } else if (patternVal === 'pattern-check') {
+      patternCanvas.width = 24;
+      patternCanvas.height = 24;
+      ctx.fillStyle = mainColor;
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(0, 0, 12, 24);
+      ctx.fillRect(0, 0, 24, 12);
+      card.style.setProperty('background-image', `url("${patternCanvas.toDataURL('image/png')}")`, 'important');
+      card.style.setProperty('background-size', '24px 24px', 'important');
+      card.style.setProperty('background-position', '0 0', 'important');
+      card.style.setProperty('background-repeat', 'repeat', 'important');
+    } else if (patternVal === 'pattern-stripe') {
+      const bgWidth = card.offsetWidth || 480;
+      const bgHeight = card.offsetHeight || 600;
+      patternCanvas.width = bgWidth;
+      patternCanvas.height = bgHeight;
+      ctx.strokeStyle = mainColor;
+      ctx.lineWidth = 12;
+      ctx.globalAlpha = 0.35;
+      for (let c = -bgHeight; c < bgWidth + bgHeight; c += 28) {
+        ctx.beginPath();
+        ctx.moveTo(c + bgHeight, -bgHeight);
+        ctx.lineTo(c - bgHeight, bgHeight * 2);
+        ctx.stroke();
+      }
+      card.style.setProperty('background-image', `url("${patternCanvas.toDataURL('image/png')}")`, 'important');
+      card.style.setProperty('background-size', '100% 100%', 'important');
+      card.style.setProperty('background-position', '0 0', 'important');
+      card.style.setProperty('background-repeat', 'no-repeat', 'important');
+    }
+  }
+
+  await new Promise(resolve => setTimeout(resolve, 120));
+
+  try {
+    const canvas = await html2canvas(card, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: null,
+      logging: false
+    });
+
+    const imageUrl = canvas.toDataURL('image/png');
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+    if (isMobile) {
+      const existingModal = document.getElementById('archive-save-modal');
+      if (existingModal) existingModal.remove();
+      const modal = document.createElement('div');
+      modal.id = 'archive-save-modal';
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
+      modal.innerHTML = `
+        <div style="background:rgba(255,255,255,0.12);padding:20px;border-radius:20px;text-align:center;max-width:90%;width:340px;">
+          <p style="color:#fff;font-size:0.85rem;margin-bottom:12px;font-weight:bold;">画像を長押しして保存してください ✦</p>
+          <img src="${imageUrl}" style="width:100%;height:auto;display:block;margin-bottom:16px;" />
+          <button type="button" id="close-archive-modal" style="background:#e08bb2;border:none;color:#fff;padding:10px 24px;border-radius:50px;font-weight:bold;font-size:0.85rem;cursor:pointer;">閉じる</button>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      document.getElementById('close-archive-modal').addEventListener('click', () => modal.remove());
+    } else {
+      const link = document.createElement('a');
+      link.href = imageUrl;
+      link.download = `repolog_${item.id || index}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+  } finally {
+    if (actionBar) actionBar.style.display = '';
+    card.style.transform = originalTransform;
+    card.style.borderRadius = originalBorderRadius;
+    card.style.backgroundImage = originalBgImage;
+    card.style.backgroundSize = originalBgSize;
+    card.style.backgroundPosition = originalBgPos;
+    card.style.backgroundRepeat = originalBgRepeat;
+    if (wrapper) wrapper.style.height = originalWrapperHeight;
+    updateArchiveScales();
+  }
+}
+
 
 </script>
 

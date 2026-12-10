@@ -108,8 +108,22 @@
 </div>
 
 <div>
-<label>自分のアイコン画像:</label>
-<input type="file" id="my-icon-upload" accept="image/*" onchange="previewMyIcon(event)">
+  <label>自分のアイコン:</label>
+  <input type="file" id="my-icon-upload" accept="image/*" onchange="previewMyIcon(event)">
+  <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <button type="button" class="emoji-action-btn" onclick="toggleMyEmojiPicker()">
+      自分の絵文字を選ぶ
+    </button>
+    <button type="button" class="emoji-reset-link" onclick="clearMyIcon()">
+      アイコンをクリア
+    </button>
+    <span style="font-size: 0.78rem; color: #666;">
+      現在: <strong id="my-icon-status">未設定</strong>
+    </span>
+  </div>
+  <div id="my-emoji-picker-panel" class="emoji-picker-panel" hidden>
+    <emoji-picker id="my-emoji-picker" locale="ja"></emoji-picker>
+  </div>
 </div>
 </section>
 
@@ -224,8 +238,11 @@
 </footer>
 
 <script>
+let myIconType = ""; // "image" | "emoji" | ""
 let myIconSrc = "";
+let myIconEmoji = "";
 let selectedCustomEmoji = null;
+let editingRecordId = null;
 
 const themeDefaultHearts = {
   'theme-dark': '🖤',
@@ -267,41 +284,11 @@ function resetOshiEmoji() {
   updateThemeHeartLabel();
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-  const picker = document.getElementById('oshi-emoji-picker');
-  if (picker) {
-    picker.addEventListener('emoji-click', function(event) {
-      const chosen = event.detail && event.detail.unicode ? event.detail.unicode : '';
-      if (!chosen) return;
-
-      selectedCustomEmoji = chosen;
-      updateThemeHeartLabel();
-
-      const panel = document.getElementById('emoji-picker-panel');
-      if (panel) panel.hidden = true;
-    });
-  }
-});
-
-// テーマ変更時に呼ぶ関数（既存の changeTheme() の中から呼ぶか、イベントで検知）
 function onThemeChanged() {
-  // カスタム絵文字を選んでいないときだけ、テーマのハートに自動追従させる
   if (!selectedCustomEmoji) {
     updateThemeHeartLabel();
   }
 }
-
-document.addEventListener('DOMContentLoaded', function() {
-  const themeSelect = document.getElementById('theme-select');
-  if (themeSelect) {
-    themeSelect.addEventListener('change', onThemeChanged);
-  }
-
-  // 初期表示の同期
-  updateThemeHeartLabel();
-});
-
-
 
 // ヘッダー情報（Event, Date, Place, Oshi）のリアルタイム反映
 function updateHeaderInfo() {
@@ -317,8 +304,8 @@ function updatePreviewScale() {
   const wrapper = container ? container.parentElement : null;
   if (!container || !wrapper) return;
 
-  const baseWidth = 480; // プレビューの基準幅
-  const screenWidth = wrapper.clientWidth; // 親枠の幅
+  const baseWidth = 480;
+  const screenWidth = wrapper.clientWidth;
 
   if (screenWidth < baseWidth) {
     const scale = screenWidth / baseWidth;
@@ -331,17 +318,6 @@ function updatePreviewScale() {
     wrapper.style.height = 'auto';
   }
 }
-
-// 実行タイミング
-window.addEventListener('resize', updatePreviewScale);
-window.addEventListener('DOMContentLoaded', updatePreviewScale);
-
-document.querySelectorAll('input, textarea, select').forEach(el => {
-  el.addEventListener('input', updatePreviewScale);
-  el.addEventListener('change', updatePreviewScale);
-});
-
-setTimeout(updatePreviewScale, 100);
 
 // 2. テーマカラー変更関数
 function changeTheme() {
@@ -392,37 +368,76 @@ function changePattern() {
   container.classList.add(patternSelect);
 }
 
-// 4. 自分のアイコン画像選択時処理
-function previewMyIcon(event) {
-  const file = event.target.files[0];
-  if (file) {
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      myIconSrc = e.target.result;
-      updateMyIcons();
-    }
-    reader.readAsDataURL(file);
+// 4. 自分のアイコン（画像・絵文字）管理
+function getActiveMyIconHtml() {
+  if (myIconType === "emoji" && myIconEmoji) {
+    return `<span class="chat-icon-emoji" style="font-size:1.3rem; line-height:1; display:flex; align-items:center; justify-content:center;">${myIconEmoji}</span>`;
+  }
+  if (myIconType === "image" && myIconSrc) {
+    return `<img src="${myIconSrc}" style="width:40px; height:40px; object-fit:cover; border-radius:50%; display:block;">`;
+  }
+  return "";
+}
+
+function updateMyIconStatus() {
+  const statusEl = document.getElementById('my-icon-status');
+  if (!statusEl) return;
+  if (myIconType === "emoji" && myIconEmoji) {
+    statusEl.textContent = `絵文字 (${myIconEmoji})`;
+  } else if (myIconType === "image" && myIconSrc) {
+    statusEl.textContent = "画像あり";
+  } else {
+    statusEl.textContent = "未設定";
   }
 }
 
-// 自分のアイコン画像をすべて更新する関数
 function updateMyIcons() {
-  if (!myIconSrc) return;
-  const myIcons = document.querySelectorAll('.my-icon-container');
-  myIcons.forEach(icon => {
-    icon.innerHTML = "";
-    const img = document.createElement('img');
-    img.src = myIconSrc;
-    img.style.width = "40px";
-    img.style.height = "40px";
-    img.style.objectFit = "cover";
-    img.style.borderRadius = "50%";
-    img.style.display = "block";
-    icon.appendChild(img);
+  const html = getActiveMyIconHtml();
+  document.querySelectorAll('.my-icon-container').forEach(icon => {
+    icon.innerHTML = html;
   });
+  updateMyIconStatus();
 }
 
-// 5. 話者が「自分」の時はハート選択を非表示、「推し」の時は表示する処理
+function previewMyIcon(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    myIconSrc = e.target.result;
+    myIconType = "image";
+    myIconEmoji = "";
+    updateMyIcons();
+  };
+  reader.readAsDataURL(file);
+}
+
+function selectMyIconEmoji(emoji) {
+  if (!emoji) return;
+  myIconEmoji = emoji;
+  myIconType = "emoji";
+  myIconSrc = "";
+  const fileInput = document.getElementById('my-icon-upload');
+  if (fileInput) fileInput.value = "";
+  updateMyIcons();
+}
+
+function toggleMyEmojiPicker() {
+  const panel = document.getElementById('my-emoji-picker-panel');
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+}
+
+function clearMyIcon() {
+  myIconType = "";
+  myIconSrc = "";
+  myIconEmoji = "";
+  const fileInput = document.getElementById('my-icon-upload');
+  if (fileInput) fileInput.value = "";
+  updateMyIcons();
+}
+
+// 5. 話者が「自分」の時は推しアイコン選択を非表示
 function toggleHeartSelect() {
   const speaker = document.getElementById('speaker-select').value;
   const heartGroup = document.getElementById('oshi-heart-group');
@@ -434,24 +449,13 @@ function toggleHeartSelect() {
   }
 }
 
-
-
-// 6. ページ読み込み時の初期化
-document.addEventListener('DOMContentLoaded', function(){
-  toggleHeartSelect();
-  changeTheme();
-  updateHeaderInfo();
-});
-
 // 会話ログ（吹き出し）追加関数
 function addMessage() {
   const speakerSelect = document.getElementById('speaker-select');
   const messageInput = document.getElementById('message-input');
-  const heartSelect = document.getElementById('heart-select');
 
   const speaker = speakerSelect.value;
   const text = messageInput.value.trim();
-
   if (text === "") return;
 
   const chatLogs = document.getElementById('chat-logs');
@@ -487,30 +491,16 @@ function addMessage() {
     row.classList.add('chat-row-oshi');
     bubble.classList.add('chat-oshi');
     icon.textContent = getSelectedOshiEmoji();
-    
+
     row.appendChild(icon);
     row.appendChild(bubble);
     row.appendChild(deleteBtn);
   } else {
     row.classList.add('chat-row-me');
     bubble.classList.add('chat-me');
-    
     icon.classList.add('my-icon-container');
-    
-    if (myIconSrc) {
-      icon.innerHTML = "";
-      const img = document.createElement('img');
-      img.src = myIconSrc;
-      img.style.width = "40px";
-      img.style.height = "40px";
-      img.style.objectFit = "cover";
-      img.style.borderRadius = "50%";
-      img.style.display = "block";
-      icon.appendChild(img);
-    } else {
-      icon.textContent = "";
-    }
-    
+    icon.innerHTML = getActiveMyIconHtml();
+
     row.appendChild(deleteBtn);
     row.appendChild(bubble);
     row.appendChild(icon);
@@ -519,13 +509,13 @@ function addMessage() {
   chatLogs.appendChild(row);
   messageInput.value = "";
   messageInput.focus();
+  updatePreviewScale();
 }
 
 // 動作メッセージ追加関数
 function addAction() {
   const actionInput = document.getElementById('action-input');
   const text = actionInput.value.trim();
-
   if (text === "") return;
 
   const chatLogs = document.getElementById('chat-logs');
@@ -560,6 +550,93 @@ function addAction() {
 
   actionInput.value = "";
   actionInput.focus();
+  updatePreviewScale();
+}
+
+// アーカイブから復元したログのイベント再付与
+function rebindChatLogEvents() {
+  const chatLogs = document.getElementById('chat-logs');
+  if (!chatLogs) return;
+
+  chatLogs.querySelectorAll('.chat-bubble').forEach(bubble => {
+    bubble.onclick = function() {
+      const currentText = bubble.textContent;
+      const newText = prompt("セリフを編集してください:", currentText);
+      if (newText !== null && newText.trim() !== "") {
+        bubble.textContent = newText.trim();
+      }
+    };
+  });
+
+  chatLogs.querySelectorAll('.chat-system-inner').forEach(innerSpan => {
+    innerSpan.onclick = function() {
+      const currentText = innerSpan.textContent;
+      const newText = prompt("動作・出来事を編集してください:", currentText);
+      if (newText !== null && newText.trim() !== "") {
+        innerSpan.textContent = newText.trim();
+      }
+    };
+  });
+
+  chatLogs.querySelectorAll('.chat-row').forEach(row => {
+    const delBtn = row.querySelector('.chat-delete-btn');
+    if (delBtn) {
+      delBtn.onclick = function(e) {
+        e.stopPropagation();
+        row.remove();
+      };
+    }
+  });
+
+  chatLogs.querySelectorAll('.chat-system').forEach(sysRow => {
+    const delBtn = sysRow.querySelector('.chat-delete-btn');
+    if (delBtn) {
+      delBtn.onclick = function(e) {
+        e.stopPropagation();
+        sysRow.remove();
+      };
+    }
+  });
+}
+
+function loadEditingRecordIfAny() {
+  const editId = localStorage.getItem('repolog_editing_id');
+  if (!editId) return;
+
+  const archives = JSON.parse(localStorage.getItem('repolog_archives')) || [];
+  const target = archives.find(item => String(item.id) === String(editId));
+  localStorage.removeItem('repolog_editing_id');
+
+  if (!target) return;
+
+  editingRecordId = target.id;
+  document.getElementById('input-event').value = target.event || '';
+  document.getElementById('input-date').value = target.date || '';
+  document.getElementById('input-place').value = target.place || '';
+  document.getElementById('input-oshi').value = target.oshi || '';
+  document.getElementById('memo').value = target.memo || '';
+
+  if (target.pattern) {
+    document.getElementById('pattern-select').value = target.pattern;
+    changePattern();
+  }
+  if (target.theme) {
+    selectTheme(target.theme);
+  }
+
+  selectedCustomEmoji = target.customOshiEmoji || null;
+  updateThemeHeartLabel();
+
+  myIconType = target.myIconType || (target.myIcon ? "image" : "");
+  myIconSrc = target.myIcon || "";
+  myIconEmoji = target.myIconEmoji || "";
+
+  document.getElementById('chat-logs').innerHTML = target.chatLogs || '';
+  rebindChatLogEvents();
+  updateMyIcons();
+  updateHeaderInfo();
+  updateMemo();
+  updatePreviewScale();
 }
 
 // MEMO欄反映
@@ -568,7 +645,7 @@ function updateMemo() {
   document.getElementById('prev-memo-text').textContent = memoVal || '';
 }
 
-// 【最終決定版】CSSの干渉を受けずに、柄を100%確実に画像に焼き込む保存関数
+// 画像出力 ＆ アーカイブ保存
 async function exportAndSaveRecord() {
   const eventVal = document.getElementById('input-event').value || '';
   const dateVal = document.getElementById('input-date').value || '';
@@ -579,9 +656,8 @@ async function exportAndSaveRecord() {
   const memoVal = document.getElementById('memo').value;
   const chatLogsHtml = document.getElementById('chat-logs').innerHTML;
 
-  // 1. localStorageにアーカイブ保存
   const recordData = {
-    id: Date.now(),
+    id: editingRecordId || Date.now(),
     event: eventVal,
     date: dateVal,
     place: placeVal,
@@ -590,20 +666,31 @@ async function exportAndSaveRecord() {
     pattern: patternVal,
     memo: memoVal,
     chatLogs: chatLogsHtml,
-    myIcon: myIconSrc
+    myIcon: myIconSrc,
+    myIconType: myIconType,
+    myIconEmoji: myIconEmoji,
+    customOshiEmoji: selectedCustomEmoji
   };
 
   let archives = JSON.parse(localStorage.getItem('repolog_archives')) || [];
-  archives.unshift(recordData);
+  if (editingRecordId) {
+    const idx = archives.findIndex(item => String(item.id) === String(editingRecordId));
+    if (idx !== -1) {
+      archives[idx] = recordData;
+    } else {
+      archives.unshift(recordData);
+    }
+    editingRecordId = null;
+  } else {
+    archives.unshift(recordData);
+  }
   localStorage.setItem('repolog_archives', JSON.stringify(archives));
 
-  // 2. プレビュー要素を取得
   const container = document.getElementById('preview-container');
   if (!container) return;
 
   const wrapper = container.parentElement;
 
-  // 3. キャプチャ前の状態を保持（復元用）
   const originalTransform = container.style.transform;
   const originalWidth = container.style.width;
   const originalHeight = wrapper ? wrapper.style.height : 'auto';
@@ -611,19 +698,16 @@ async function exportAndSaveRecord() {
   const originalBgSize = container.style.backgroundSize;
   const originalBgPos = container.style.backgroundPosition;
   const originalBgRepeat = container.style.backgroundRepeat;
-  const originalBorderRadius = container.style.borderRadius; // ★角丸の状態を保持
+  const originalBorderRadius = container.style.borderRadius;
 
-  // 削除ボタンを一時的に非表示にする
   const deleteBtns = container.querySelectorAll('.chat-delete-btn');
   deleteBtns.forEach(btn => btn.style.display = 'none');
 
-  // 原寸大（480px）に戻す ＆ ★保存時は角丸を外して四角くする
   container.style.transform = 'none';
   container.style.width = '480px';
-  container.style.borderRadius = '0px'; // ★角を直角にする
+  container.style.borderRadius = '0px';
   if (wrapper) wrapper.style.height = 'auto';
 
-  // テーマカラーの色情報を取得
   const colors = {
     'theme-yellow': '#ffe44d',
     'theme-gray': '#cccccc',
@@ -637,7 +721,6 @@ async function exportAndSaveRecord() {
   };
   const mainColor = colors[themeVal] || '#555555';
 
-  // 4. 柄の生成（ドット・チェック・ストライプに対応）
   if (patternVal === 'pattern-dots' || patternVal === 'pattern-stripe' || patternVal === 'pattern-check') {
     const patternCanvas = document.createElement('canvas');
     const ctx = patternCanvas.getContext('2d');
@@ -657,21 +740,13 @@ async function exportAndSaveRecord() {
       container.style.setProperty('background-size', '20px 20px', 'important');
       container.style.setProperty('background-position', '0 0', 'important');
       container.style.setProperty('background-repeat', 'repeat', 'important');
-
-} else if (patternVal === 'pattern-check') {
-      // ユーザー様が教えてくださったCSSのグラデーション構造と完全に一致させる処理
+    } else if (patternVal === 'pattern-check') {
       patternCanvas.width = 24;
       patternCanvas.height = 24;
       ctx.clearRect(0, 0, 24, 24);
-      
       ctx.fillStyle = mainColor;
-      ctx.globalAlpha = 0.35; // CSSと同じ35%の透け感
-      
-      // 1つ目のグラデーション（横方向の半分：左側を塗る）
+      ctx.globalAlpha = 0.35;
       ctx.fillRect(0, 0, 12, 24);
-      
-      // 2つ目のグラデーション（縦方向の半分：上側を塗る）
-      // 重なった部分が濃くなるため、本物の可愛いギンガムチェックになります
       ctx.fillRect(0, 0, 24, 12);
 
       const patternDataUrl = patternCanvas.toDataURL('image/png');
@@ -679,9 +754,7 @@ async function exportAndSaveRecord() {
       container.style.setProperty('background-size', '24px 24px', 'important');
       container.style.setProperty('background-position', '0 0', 'important');
       container.style.setProperty('background-repeat', 'repeat', 'important');
-
     } else if (patternVal === 'pattern-stripe') {
-      // 綺麗に出力できたストライプ処理
       const bgWidth = container.offsetWidth || 480;
       const bgHeight = container.offsetHeight || 600;
 
@@ -720,10 +793,9 @@ async function exportAndSaveRecord() {
       logging: false
     });
 
-    // 5. 状態の復元
     container.style.transform = originalTransform;
     container.style.width = originalWidth;
-    container.style.borderRadius = originalBorderRadius; // ★角丸を元に戻す
+    container.style.borderRadius = originalBorderRadius;
     if (wrapper) wrapper.style.height = originalHeight;
     container.style.backgroundImage = originalBgImage;
     container.style.backgroundSize = originalBgSize;
@@ -773,7 +845,7 @@ async function exportAndSaveRecord() {
   } catch (err) {
     container.style.transform = originalTransform;
     container.style.width = originalWidth;
-    container.style.borderRadius = originalBorderRadius; // ★エラー時も元に戻す
+    container.style.borderRadius = originalBorderRadius;
     if (wrapper) wrapper.style.height = originalHeight;
     container.style.backgroundImage = originalBgImage;
     container.style.backgroundSize = originalBgSize;
@@ -783,11 +855,55 @@ async function exportAndSaveRecord() {
 
     console.error('画像出力エラー:', err);
     alert('画像生成エラー: ' + err.message);
-    window.location.href = "archive.html";
+    window.location.href = "RPLG-archive.html";
   }
 }
 
+document.addEventListener('DOMContentLoaded', function() {
+  const oshiPicker = document.getElementById('oshi-emoji-picker');
+  if (oshiPicker) {
+    oshiPicker.addEventListener('emoji-click', function(event) {
+      const chosen = event.detail && event.detail.unicode ? event.detail.unicode : '';
+      if (!chosen) return;
+      selectedCustomEmoji = chosen;
+      updateThemeHeartLabel();
+      const panel = document.getElementById('emoji-picker-panel');
+      if (panel) panel.hidden = true;
+    });
+  }
+
+  const myPicker = document.getElementById('my-emoji-picker');
+  if (myPicker) {
+    myPicker.addEventListener('emoji-click', function(event) {
+      const chosen = event.detail && event.detail.unicode ? event.detail.unicode : '';
+      if (!chosen) return;
+      selectMyIconEmoji(chosen);
+      const panel = document.getElementById('my-emoji-picker-panel');
+      if (panel) panel.hidden = true;
+    });
+  }
+
+  const themeSelect = document.getElementById('theme-select');
+  if (themeSelect) {
+    themeSelect.addEventListener('change', onThemeChanged);
+  }
+
+  toggleHeartSelect();
+  changeTheme();
+  updateHeaderInfo();
+  updateMyIconStatus();
+  loadEditingRecordIfAny();
+  updatePreviewScale();
+});
+
+window.addEventListener('resize', updatePreviewScale);
+document.querySelectorAll('input, textarea, select').forEach(el => {
+  el.addEventListener('input', updatePreviewScale);
+  el.addEventListener('change', updatePreviewScale);
+});
+setTimeout(updatePreviewScale, 100);
 </script>
+
 
 </body>
 </html>

@@ -185,7 +185,7 @@ textarea {
   border-radius: 14px !important;
   padding: 12px 16px !important;
   color: #383842 !important;
-  width：100％；
+  width：100%；
   box-sizing:border-box;
 }
 
@@ -275,6 +275,16 @@ button.emoji-reset-link:hover {
 .emoji-current-status {
   font-size: 0.75rem; /* 文字を小さめに（好みで 0.7rem〜0.8rem に調整） */
   color: #666;
+}
+
+/* アーカイブカード下の操作ボタン並び */
+.archive-card-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: -16px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
 }
 
 
@@ -446,6 +456,15 @@ letter-spacing:0.5px;
   display: block !important;
   margin: 0 !important;
   padding: 0 !important;
+}
+
+/* 自分のアイコン（絵文字表示用） */
+.chat-icon-emoji {
+  font-size: 1.3rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* 吹き出し共通 */
