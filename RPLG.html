@@ -112,15 +112,16 @@
   <input type="file" id="my-icon-upload" accept="image/*" onchange="previewMyIcon(event)">
   <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
     <button type="button" class="emoji-action-btn" onclick="toggleMyEmojiPicker()">
-      自分の絵文字を選ぶ
+      絵文字を選ぶ
     </button>
     <button type="button" class="emoji-reset-link" onclick="clearMyIcon()">
-      アイコンをクリア
+      デフォルトに戻す
     </button>
     <span style="font-size: 0.78rem; color: #666;">
       現在: <strong id="my-icon-status">未設定</strong>
     </span>
   </div>
+
   <div id="my-emoji-picker-panel" class="emoji-picker-panel" hidden>
     <emoji-picker id="my-emoji-picker" locale="ja"></emoji-picker>
   </div>
@@ -147,12 +148,8 @@
   <button type="button" class="emoji-reset-link" onclick="resetOshiEmoji()">
     デフォルトに戻す
   </button>
-  </div>
-
-  <!-- ボタンの下に改行して表示 -->
-  <div class="emoji-current-row">
-    <span class="emoji-current-status">
-      現在のアイコン: <strong id="theme-auto-heart">🖤</strong>
+    <span style="font-size: 0.78rem; color: #666;">
+      現在: <strong id="theme-auto-heart">🖤</strong>
     </span>
   </div>
 
