@@ -404,15 +404,48 @@ function updateMyIcons() {
 function previewMyIcon(event) {
   const file = event.target.files[0];
   if (!file) return;
+
   const reader = new FileReader();
   reader.onload = function(e) {
-    myIconSrc = e.target.result;
-    myIconType = "image";
-    myIconEmoji = "";
-    updateMyIcons();
+    const img = new Image();
+    img.onload = function() {
+      const maxSize = 180; // アイコン用に縮小する最大サイズ(px)
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height) {
+        if (width > maxSize) {
+          height = Math.round((height * maxSize) / width);
+          width = maxSize;
+        }
+      } else {
+        if (height > maxSize) {
+          width = Math.round((width * maxSize) / height);
+          height = maxSize;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      // 透過PNGを維持したい場合は 'image/png'、容量をさらに抑えたい場合は 'image/jpeg', 0.85 など
+      const hasAlpha = file.type === 'image/png' || file.type === 'image/webp';
+      myIconSrc = hasAlpha
+        ? canvas.toDataURL('image/png')
+        : canvas.toDataURL('image/jpeg', 0.85);
+
+      myIconType = "image";
+      myIconEmoji = "";
+      updateMyIcons();
+    };
+    img.src = e.target.result;
   };
   reader.readAsDataURL(file);
 }
+
 
 function selectMyIconEmoji(emoji) {
   if (!emoji) return;
@@ -686,7 +719,14 @@ async function exportAndSaveRecord() {
   } else {
     archives.unshift(recordData);
   }
+
+try {
   localStorage.setItem('repolog_archives', JSON.stringify(archives));
+} catch (err) {
+  console.error('localStorage保存エラー:', err);
+  alert('保存容量の上限に達しました。古いアーカイブを削除してから再度お試しください。');
+  return;
+}
 
   const container = document.getElementById('preview-container');
   if (!container) return;
