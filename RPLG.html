@@ -634,6 +634,46 @@ function rebindChatLogEvents() {
   });
 }
 
+// 画像を縮小して容量を抑える共通関数
+function shrinkIconDataUrl(dataUrl, mimeType = 'image/jpeg', maxSize = 160, jpegQuality = 0.82) {
+  return new Promise((resolve) => {
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+      resolve(dataUrl || '');
+      return;
+    }
+    const img = new Image();
+    img.onload = function() {
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height) {
+        if (width > maxSize) {
+          height = Math.round((height * maxSize) / width);
+          width = maxSize;
+        }
+      } else {
+        if (height > maxSize) {
+          width = Math.round((width * maxSize) / height);
+          height = maxSize;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const hasAlpha = mimeType === 'image/png' || mimeType === 'image/webp' || dataUrl.startsWith('data:image/png') || dataUrl.startsWith('data:image/webp');
+      resolve(hasAlpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', jpegQuality));
+    };
+    img.onerror = function() {
+      resolve(dataUrl);
+    };
+    img.src = dataUrl;
+  });
+}
+
 function loadEditingRecordIfAny() {
   const editId = localStorage.getItem('repolog_editing_id');
   if (!editId) return;
@@ -663,8 +703,16 @@ function loadEditingRecordIfAny() {
   updateThemeHeartLabel();
 
   myIconType = target.myIconType || (target.myIcon ? "image" : "");
-  myIconSrc = target.myIcon || "";
   myIconEmoji = target.myIconEmoji || "";
+  myIconSrc = "";
+
+  if (target.myIcon) {
+    shrinkIconDataUrl(target.myIcon).then((shrunk) => {
+      myIconSrc = shrunk;
+      if (!myIconType) myIconType = "image";
+      updateMyIcons();
+    });
+  }
 
   document.getElementById('chat-logs').innerHTML = target.chatLogs || '';
   rebindChatLogEvents();
@@ -674,11 +722,26 @@ function loadEditingRecordIfAny() {
   updatePreviewScale();
 }
 
-// MEMO欄反映
+// MEMO欄反映（空欄のときはプレビュー欄を非表示）
 function updateMemo() {
   const memoVal = document.getElementById('memo').value;
-  document.getElementById('prev-memo-text').textContent = memoVal || '';
+  const trimmed = memoVal.trim();
+  const memoBox = document.querySelector('#preview-container .preview-memo-box');
+  const memoText = document.getElementById('prev-memo-text');
+
+  if (memoText) {
+    memoText.textContent = trimmed ? memoVal : '';
+  }
+  if (memoBox) {
+    memoBox.classList.toggle('is-empty', !trimmed);
+  }
 }
+
+  const memoInput = document.getElementById('memo');
+  if (memoInput) {
+    memoInput.addEventListener('input', updateMemo);
+  }
+
 
 // 画像出力 ＆ アーカイブ保存
 async function exportAndSaveRecord() {
@@ -688,7 +751,8 @@ async function exportAndSaveRecord() {
   const oshiVal = document.getElementById('input-oshi').value || '';
   const themeVal = document.getElementById('theme-select').value;
   const patternVal = document.getElementById('pattern-select').value;
-  const memoVal = document.getElementById('memo').value;
+  const rawMemo = document.getElementById('memo').value || '';
+  const memoVal = rawMemo.trim() ? rawMemo : '';
   const chatLogsHtml = document.getElementById('chat-logs').innerHTML;
 
   const recordData = {
@@ -933,6 +997,7 @@ document.addEventListener('DOMContentLoaded', function() {
   toggleHeartSelect();
   changeTheme();
   updateHeaderInfo();
+  updateMemo();
   updateMyIconStatus();
   loadEditingRecordIfAny();
   updatePreviewScale();

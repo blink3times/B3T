@@ -554,6 +554,10 @@ border-bottom-left-radius:22px !important;
   color: #333333;
 }
 
+.preview-memo-box.is-empty {
+  display: none !important;
+}
+
 .preview-memo-title {
   font-size: 0.75rem;
   color: #888888;
